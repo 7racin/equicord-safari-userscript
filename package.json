@@ -1,0 +1,16 @@
+{
+  "name": "equicord-safari-userscript",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Experimental Safari Userscripts loader for Equicord",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node --check scripts/build.mjs && node --check src/runtime.js",
+    "test": "npm run build && npm run check && node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
