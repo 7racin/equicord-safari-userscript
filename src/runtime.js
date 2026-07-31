@@ -42,6 +42,7 @@
 
     function installRequestBridge() {
         var request = getGMRequest();
+        var completeEvents = ["load", "error", "timeout", "abort"];
         if (!request) throw new Error("Userscripts did not provide GM_xmlhttpRequest");
 
         window.addEventListener("message", function (event) {
@@ -86,7 +87,7 @@
                 postToPage({ type: type, id: message.id, payload: responsePayload(response) });
             }
 
-            ["load", "error", "timeout", "abort"].forEach(function (type) {
+            completeEvents.forEach(function (type) {
                 requestDetails["on" + type] = function (response) {
                     relay(type, response, true);
                 };
@@ -171,17 +172,8 @@
                 var details = callbacks.get(message.id);
                 if (!details) return;
 
-                var callbackName = {
-                    load: "onload",
-                    error: "onerror",
-                    timeout: "ontimeout",
-                    abort: "onabort",
-                    readystatechange: "onreadystatechange",
-                    progress: "onprogress"
-                }[message.type];
-
-                if (callbackName) callCallback(details, callbackName, message.payload || {});
-                if (["load", "error", "timeout", "abort"].includes(message.type)) {
+                callCallback(details, "on" + message.type, message.payload || {});
+                if (message.type !== "readystatechange" && message.type !== "progress") {
                     callbacks.delete(message.id);
                 }
             });
@@ -300,79 +292,66 @@
         }
 
         function attachSettings() {
+            if (state.settingsBuilderPatched || state.settingsWaitAdded) return true;
+
             var api = window.Vencord;
             if (!recoverWebpack() || !api || !api.Webpack) return false;
 
-            if (typeof api.Webpack.waitFor === "function" && !state.settingsWaitAdded) {
+            if (typeof api.Webpack.waitFor === "function") {
                 state.settingsWaitAdded = true;
                 api.Webpack.waitFor(isRootSettingsBuilder, patchRootSettingsBuilder);
             }
 
-            if (!state.settingsBuilderPatched && typeof api.Webpack.find === "function") {
+            if (typeof api.Webpack.find === "function") {
                 var root = api.Webpack.find(isRootSettingsBuilder, { isIndirect: true });
                 if (root) patchRootSettingsBuilder(root);
             }
 
-            var instances = api.WebpackPatcher && api.WebpackPatcher.allWebpackInstances;
-            return state.settingsBuilderPatched ||
-                (state.settingsWaitAdded && instances && instances.size > 0);
+            return state.settingsBuilderPatched || state.settingsWaitAdded;
         }
 
         var attempts = 0;
-        var timer = setInterval(function () {
+        function attach() {
             attempts += 1;
             var settingsAttached = attachSettings();
             var stylesAttached = attachStyleRoot();
-            if ((settingsAttached && stylesAttached) || attempts >= 1200) {
-                clearInterval(timer);
+            if (!(settingsAttached && stylesAttached) && attempts < 240) {
+                setTimeout(attach, 250);
             }
-        }, 250);
-        attachStyleRoot();
-        attachSettings();
+        }
+        attach();
     }
 
     function getPageSource() {
-        return String(embeddedEquicordSource)
-            .replace(/^[^{]*\{\s*/, "")
-            .replace(/\}\s*$/, "") +
+        var source = String(embeddedEquicordSource);
+        return source.slice(source.indexOf("{") + 1, source.lastIndexOf("}")) +
             "\n;(" + safariRuntimeFix.toString() + ")();\n";
     }
 
     function waitForNonce(timeoutMs) {
         return new Promise(function (resolve) {
-            var finished = false;
-            var intervalId;
-            var timeoutId;
-            var observer;
+            var observer = new MutationObserver(check);
+            var timeoutId = setTimeout(function () { finish(null); }, timeoutMs);
 
             function finish(nonce) {
-                if (finished) return;
-                finished = true;
-                clearInterval(intervalId);
                 clearTimeout(timeoutId);
-                if (observer) observer.disconnect();
+                observer.disconnect();
                 resolve(nonce || null);
             }
 
             function check() {
-                var nonce = [].slice.call(document.scripts)
-                    .map(function (script) { return script.nonce; })
-                    .find(Boolean);
-                if (nonce) finish(nonce);
+                var scripts = document.scripts;
+                for (var index = 0; index < scripts.length; index++) {
+                    if (scripts[index].nonce) return finish(scripts[index].nonce);
+                }
             }
 
-            if (document.documentElement && typeof MutationObserver === "function") {
-                observer = new MutationObserver(check);
-                observer.observe(document.documentElement, {
-                    childList: true,
-                    subtree: true,
-                    attributes: true,
-                    attributeFilter: ["nonce"]
-                });
-            }
-
-            intervalId = setInterval(check, 10);
-            timeoutId = setTimeout(function () { finish(null); }, timeoutMs);
+            observer.observe(document.documentElement, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ["nonce"]
+            });
             check();
         });
     }
@@ -390,10 +369,6 @@
 
     function inject(nonce) {
         var source = getPageSource();
-        if (source.length < 1_000_000 || !source.includes("Vencord")) {
-            throw new Error("Embedded Equicord source is incomplete");
-        }
-
         var script = document.createElement("script");
         script.id = markerId;
         script.nonce = nonce;

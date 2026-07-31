@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const sourceUrl = process.env.EQUICORD_USERSCRIPT_URL ||
     "https://raw.githubusercontent.com/Equicord/Equibuilds/main/userscript/Equicord.user.js";
-const wrapperVersion = "1";
+const wrapperVersion = "2";
 const sourcePatches = [
     [
         "Object.defineProperty(unsafeWindow,\"DiscordSentry\",{configurable:!0,set(){new ie(\"NoTrack\",\"#8caaee\").error(\"Failed to disable Sentry. Falling back to deleting window.DiscordSentry\"),Reflect.deleteProperty(Function.prototype,\"d\"),Reflect.deleteProperty(unsafeWindow,\"DiscordSentry\")}})",

@@ -22,9 +22,7 @@ This loader:
 - injects an embedded official Equicord web build into the page context;
 - bridges storage and `GM_xmlhttpRequest`;
 - recovers Discord's Webpack loader if Equicord misses early startup;
-- attaches late Equicord styles and settings;
-- replaces Equicord's embedded Google translation key with a keyless endpoint; and
-- fixes Questify's tile previews and disables its incompatible server-list button.
+- attaches late Equicord styles and settings.
 
 ## Install
 
@@ -32,10 +30,8 @@ This loader:
 2. Download [`dist/Equicord-Safari.user.js`](dist/Equicord-Safari.user.js).
 3. Put the file in your Userscripts scripts directory.
 4. Open the Userscripts toolbar popup and refresh its script list.
-5. Close all Discord tabs, then open `https://discord.com/channels/@me`.
-6. Open Discord **User Settings**. An **Equicord Settings** section must appear.
-
-Do not enable a separate Discord CSP-removal userscript. This loader uses Discord's nonce and does not require one.
+5. Close all Discord tabs and reopen them, or restart Safari.
+6. Equicord should now be successfully loaded.
 
 ## Build
 

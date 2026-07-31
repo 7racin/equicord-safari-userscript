@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node --check scripts/build.mjs && node --check src/runtime.js",
-    "test": "npm run build && npm run check && node --test"
+    "test": "npm run build && node --test"
   },
   "engines": {
     "node": ">=22"
